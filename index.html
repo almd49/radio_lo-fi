@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>lo-fi radio</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital@0;1&family=Crimson+Pro:ital,wght@0,300;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #1a1714;
+    --paper: #231f1b;
+    --warm: #c4a882;
+    --muted: #6b5e50;
+    --accent: #e8c99a;
+    --text: #d4c4b0;
+    --dim: #4a3f35;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  /* subtle grain */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    background-size: 200px;
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0.5;
+  }
+
+  .container {
+    width: 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* artwork */
+  .artwork {
+    width: 100%;
+    aspect-ratio: 1;
+    background: var(--paper);
+    position: relative;
+    overflow: hidden;
+    border-radius: 4px 4px 0 0;
+  }
+
+  .artwork svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* gentle vinyl spin only when playing */
+  .vinyl {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .vinyl-disc {
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%,
+      #111 0%, #111 12%,
+      #1e1a17 12%, #1e1a17 14%,
+      #161310 14%, #161310 30%,
+      #1e1a17 30%, #1e1a17 32%,
+      #161310 32%, #161310 48%,
+      #1e1a17 48%, #1e1a17 50%,
+      #161310 50%
+    );
+    box-shadow: 0 0 40px rgba(0,0,0,0.8);
+    animation: spin 8s linear infinite;
+    animation-play-state: paused;
+  }
+
+  .vinyl-disc.playing {
+    animation-play-state: running;
+  }
+
+  .vinyl-hole {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--bg);
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* scene illustration */
+  .scene {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 24px;
+    pointer-events: none;
+  }
+
+  /* info panel */
+  .panel {
+    background: var(--paper);
+    padding: 20px 24px 24px;
+    border-top: 1px solid var(--dim);
+    border-radius: 0 0 4px 4px;
+  }
+
+  .station-name {
+    font-family: 'Crimson Pro', serif;
+    font-style: italic;
+    font-weight: 300;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: lowercase;
+    margin-bottom: 6px;
+  }
+
+  .track-title {
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: opacity 0.4s;
+  }
+
+  .track-artist {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    margin-bottom: 20px;
+  }
+
+  /* waveform viz */
+  .waveform {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 24px;
+    margin-bottom: 20px;
+  }
+
+  .bar {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--muted);
+    height: 4px;
+    transition: height 0.15s ease;
+  }
+
+  .bar.active {
+    background: var(--warm);
+    animation: none;
+  }
+
+  .playing-state .bar { animation: wave var(--d, 0.8s) ease-in-out infinite alternate; }
+  .playing-state .bar:nth-child(1) { --d: 0.7s; animation-delay: 0s; }
+  .playing-state .bar:nth-child(2) { --d: 0.9s; animation-delay: 0.1s; }
+  .playing-state .bar:nth-child(3) { --d: 0.6s; animation-delay: 0.2s; }
+  .playing-state .bar:nth-child(4) { --d: 1.1s; animation-delay: 0.05s; }
+  .playing-state .bar:nth-child(5) { --d: 0.8s; animation-delay: 0.15s; }
+  .playing-state .bar:nth-child(6) { --d: 0.7s; animation-delay: 0.25s; }
+  .playing-state .bar:nth-child(7) { --d: 0.95s; animation-delay: 0.08s; }
+  .playing-state .bar:nth-child(8) { --d: 0.65s; animation-delay: 0.18s; }
+  .playing-state .bar:nth-child(9) { --d: 1.0s; animation-delay: 0.12s; }
+  .playing-state .bar:nth-child(10) { --d: 0.75s; animation-delay: 0.22s; }
+  .playing-state .bar:nth-child(11) { --d: 0.85s; animation-delay: 0.03s; }
+  .playing-state .bar:nth-child(12) { --d: 0.7s; animation-delay: 0.28s; }
+
+  @keyframes wave {
+    from { height: 4px; }
+    to { height: var(--h, 18px); }
+  }
+
+  .playing-state .bar:nth-child(1)  { --h: 8px; }
+  .playing-state .bar:nth-child(2)  { --h: 14px; }
+  .playing-state .bar:nth-child(3)  { --h: 18px; }
+  .playing-state .bar:nth-child(4)  { --h: 10px; }
+  .playing-state .bar:nth-child(5)  { --h: 20px; }
+  .playing-state .bar:nth-child(6)  { --h: 14px; }
+  .playing-state .bar:nth-child(7)  { --h: 22px; }
+  .playing-state .bar:nth-child(8)  { --h: 12px; }
+  .playing-state .bar:nth-child(9)  { --h: 16px; }
+  .playing-state .bar:nth-child(10) { --h: 20px; }
+  .playing-state .bar:nth-child(11) { --h: 10px; }
+  .playing-state .bar:nth-child(12) { --h: 14px; }
+
+  /* controls */
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .btn-play {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1.5px solid var(--warm);
+    background: transparent;
+    color: var(--warm);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s, color 0.2s;
+    flex-shrink: 0;
+  }
+
+  .btn-play:hover {
+    background: var(--warm);
+    color: var(--bg);
+  }
+
+  .btn-play svg { display: block; }
+
+  .volume-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    margin-left: 18px;
+  }
+
+  .volume-icon {
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 2px;
+    background: var(--dim);
+    outline: none;
+    cursor: pointer;
+    border-radius: 2px;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--warm);
+    border: none;
+  }
+
+  input[type=range]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--warm);
+    border: none;
+  }
+
+  /* stations */
+  .stations {
+    display: flex;
+    gap: 8px;
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px solid var(--dim);
+  }
+
+  .station-btn {
+    flex: 1;
+    padding: 8px 4px;
+    background: transparent;
+    border: 1px solid var(--dim);
+    border-radius: 3px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+    text-align: center;
+  }
+
+  .station-btn:hover,
+  .station-btn.active {
+    border-color: var(--warm);
+    color: var(--warm);
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="artwork">
+    <!-- simple illustrated scene -->
+    <svg viewBox="0 0 340 340" xmlns="http://www.w3.org/2000/svg" fill="none">
+      <!-- sky -->
+      <rect width="340" height="340" fill="#1a1714"/>
+      <!-- night gradient -->
+      <rect width="340" height="340" fill="url(#sky)"/>
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0d1117"/>
+          <stop offset="100%" stop-color="#2a2018"/>
+        </linearGradient>
+      </defs>
+      <!-- stars -->
+      <circle cx="40" cy="40" r="1" fill="#c4a882" opacity="0.6"/>
+      <circle cx="100" cy="25" r="0.8" fill="#c4a882" opacity="0.5"/>
+      <circle cx="160" cy="55" r="1" fill="#c4a882" opacity="0.4"/>
+      <circle cx="230" cy="30" r="0.7" fill="#c4a882" opacity="0.7"/>
+      <circle cx="280" cy="50" r="1" fill="#c4a882" opacity="0.5"/>
+      <circle cx="300" cy="20" r="0.8" fill="#c4a882" opacity="0.4"/>
+      <circle cx="55" cy="80" r="0.6" fill="#c4a882" opacity="0.35"/>
+      <circle cx="195" cy="42" r="0.8" fill="#c4a882" opacity="0.5"/>
+      <!-- moon -->
+      <circle cx="270" cy="70" r="22" fill="#e8d5b0" opacity="0.9"/>
+      <circle cx="280" cy="62" r="22" fill="#1a1310"/>
+      <!-- window glow on floor -->
+      <ellipse cx="170" cy="310" rx="70" ry="20" fill="#c4a882" opacity="0.06"/>
+      <!-- desk -->
+      <rect x="60" y="250" width="220" height="8" rx="2" fill="#2e2620"/>
+      <rect x="80" y="258" width="8" height="50" fill="#2e2620"/>
+      <rect x="252" y="258" width="8" height="50" fill="#2e2620"/>
+      <!-- book stack -->
+      <rect x="240" y="228" width="35" height="6" rx="1" fill="#3d3028"/>
+      <rect x="242" y="222" width="30" height="6" rx="1" fill="#4a3a2e"/>
+      <rect x="244" y="216" width="28" height="6" rx="1" fill="#3a2e24"/>
+      <!-- coffee mug -->
+      <rect x="90" y="231" width="22" height="20" rx="3" fill="#302820"/>
+      <path d="M112 238 Q120 238 120 244 Q120 250 112 250" stroke="#302820" stroke-width="3" fill="none"/>
+      <!-- steam -->
+      <path d="M97 228 Q99 222 97 216" stroke="#c4a882" stroke-width="1.2" fill="none" opacity="0.3"/>
+      <path d="M103 228 Q105 221 103 214" stroke="#c4a882" stroke-width="1.2" fill="none" opacity="0.25"/>
+      <!-- laptop -->
+      <rect x="120" y="218" width="90" height="58" rx="3" fill="#1e1b18"/>
+      <rect x="122" y="220" width="86" height="54" rx="2" fill="#0d0f14"/>
+      <!-- screen glow -->
+      <rect x="122" y="220" width="86" height="54" rx="2" fill="#1a3a5c" opacity="0.3"/>
+      <!-- code lines on screen -->
+      <rect x="128" y="228" width="40" height="2" rx="1" fill="#4a7fa0" opacity="0.6"/>
+      <rect x="128" y="234" width="55" height="2" rx="1" fill="#4a7fa0" opacity="0.4"/>
+      <rect x="132" y="240" width="30" height="2" rx="1" fill="#c4a882" opacity="0.5"/>
+      <rect x="132" y="246" width="45" height="2" rx="1" fill="#4a7fa0" opacity="0.4"/>
+      <rect x="128" y="252" width="38" height="2" rx="1" fill="#4a7fa0" opacity="0.35"/>
+      <rect x="128" y="258" width="20" height="2" rx="1" fill="#c4a882" opacity="0.4"/>
+      <rect x="110" y="276" width="110" height="5" rx="1" fill="#252220"/>
+      <!-- plant -->
+      <rect x="295" y="235" width="12" height="18" rx="2" fill="#2a2420"/>
+      <ellipse cx="297" cy="228" rx="8" ry="10" fill="#2a3a24"/>
+      <ellipse cx="307" cy="224" rx="7" ry="9" fill="#324230"/>
+      <ellipse cx="301" cy="216" rx="6" ry="8" fill="#2a3a24"/>
+      <!-- window frame in bg -->
+      <rect x="145" y="100" width="80" height="100" rx="2" fill="none" stroke="#2a2420" stroke-width="2"/>
+      <line x1="185" y1="100" x2="185" y2="200" stroke="#2a2420" stroke-width="1.5"/>
+      <line x1="145" y1="150" x2="225" y2="150" stroke="#2a2420" stroke-width="1.5"/>
+      <!-- moonlight through window -->
+      <rect x="147" y="102" width="37" height="47" fill="#c4a882" opacity="0.04"/>
+      <rect x="187" y="102" width="37" height="47" fill="#c4a882" opacity="0.03"/>
+    </svg>
+    <div class="vinyl" style="display:none">
+      <div class="vinyl-disc" id="vinyl-disc">
+        <div class="vinyl-hole"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel">
+    <div class="station-name" id="station-name">lofi hip hop radio</div>
+    <div class="track-title" id="track-title">beats to study / relax to</div>
+    <div class="track-artist" id="track-artist">ao vivo</div>
+
+    <div class="waveform" id="waveform">
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+      <div class="bar"></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-play" id="btn-play" title="play / pause">
+        <svg id="icon-play" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
+          <polygon points="5,3 15,9 5,15"/>
+        </svg>
+        <svg id="icon-pause" width="18" height="18" viewBox="0 0 18 18" fill="currentColor" style="display:none">
+          <rect x="4" y="3" width="4" height="12" rx="1"/>
+          <rect x="10" y="3" width="4" height="12" rx="1"/>
+        </svg>
+      </button>
+
+      <div class="volume-wrap">
+        <svg class="volume-icon" width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
+          <path d="M2 5h3l4-3v10l-4-3H2z"/>
+          <path d="M10 4.5c1 .7 1.5 1.5 1.5 2.5s-.5 1.8-1.5 2.5" stroke="currentColor" stroke-width="1.2" fill="none"/>
+        </svg>
+        <input type="range" id="volume" min="0" max="1" step="0.01" value="0.8">
+      </div>
+    </div>
+
+    <div class="stations">
+      <button class="station-btn active" data-url="https://stream.zeno.fm/fyn8eh3h5k8uv" data-name="lofi hip hop" data-track="beats to study / relax to">lofi hiphop</button>
+      <button class="station-btn" data-url="https://stream.zeno.fm/0r0xa792kwzuv" data-name="lofi chill" data-track="chill beats">chill</button>
+      <button class="station-btn" data-url="https://stream.zeno.fm/yn65zs3p8rhvv" data-name="jazz vibes" data-track="smooth jazz lofi">jazz</button>
+      <button class="station-btn" data-url="https://stream.zeno.fm/4d9sxjgfxirvv" data-name="lofi sleep" data-track="sleep & relax">sleep</button>
+    </div>
+  </div>
+</div>
+
+<audio id="audio" preload="none"></audio>
+
+<script>
+  const audio = document.getElementById('audio');
+  const btnPlay = document.getElementById('btn-play');
+  const iconPlay = document.getElementById('icon-play');
+  const iconPause = document.getElementById('icon-pause');
+  const waveform = document.getElementById('waveform');
+  const volumeInput = document.getElementById('volume');
+  const stationName = document.getElementById('station-name');
+  const trackTitle = document.getElementById('track-title');
+  const vinylDisc = document.getElementById('vinyl-disc');
+  const stationBtns = document.querySelectorAll('.station-btn');
+
+  let playing = false;
+  let currentUrl = 'https://stream.zeno.fm/fyn8eh3h5k8uv';
+
+  audio.volume = 0.8;
+
+  function setPlaying(state) {
+    playing = state;
+    iconPlay.style.display = state ? 'none' : 'block';
+    iconPause.style.display = state ? 'block' : 'none';
+    waveform.classList.toggle('playing-state', state);
+    vinylDisc.classList.toggle('playing', state);
+  }
+
+  btnPlay.addEventListener('click', () => {
+    if (!playing) {
+      audio.src = currentUrl;
+      audio.play().catch(() => {});
+      setPlaying(true);
+    } else {
+      audio.pause();
+      audio.src = '';
+      setPlaying(false);
+    }
+  });
+
+  volumeInput.addEventListener('input', () => {
+    audio.volume = volumeInput.value;
+  });
+
+  stationBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      stationBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentUrl = btn.dataset.url;
+      stationName.textContent = btn.dataset.name;
+      trackTitle.textContent = btn.dataset.track;
+      if (playing) {
+        audio.src = currentUrl;
+        audio.play().catch(() => {});
+      }
+    });
+  });
+
+  audio.addEventListener('error', () => {
+    setPlaying(false);
+  });
+</script>
+</body>
+</html>
